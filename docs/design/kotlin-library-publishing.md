@@ -44,7 +44,13 @@ The November research note `kotlin-mpp-library-publishing.md` captured the RC. T
 
 My inference is that JetBrains is reducing the number of Maven files while retaining Gradle variant selection. There is no default-switch date established by these changes. The [publication ordering fix](https://github.com/JetBrains/kotlin/commit/054c57573d509f8c2d4ca43f87a844ea0da83878) also matters with today's format. Use `withType<MavenPublication>().configureEach` for custom hooks so late publications are covered. [Vanniktech already does this][callbacks]. Its [0.37.0 release matrix][vanrelease] only reports testing through KGP 2.4.0, so test the full combination in this repo.
 
-## A release check worth building
+## Staged consumer check
+
+KGround’s [dbuild](../../.github/workflows/dbuild.yml) runs [checks/kar/run.sh](../../checks/kar/run.sh) after the root build. Dispatch it on the branch under test. The runner stages only abcdk, tuplek, upue and kground in a fresh file repository using a run-specific version and a disposable signing key. The [verifier](../../checks/kar/verify.py) checks JS and Linux API archive references, JVM metadata redirects and signatures on the two metadata files, KAR and JVM JAR per library.
+
+The [standalone consumer](../../checks/kar/build.gradle.kts) declares only kground. It requires Gradle metadata from the file repository for the entire pl.mareklangiewicz group. Its [common source](../../checks/kar/src/commonMain/kotlin/Consumer.kt) must compile for all three targets. Keep the consumer Kotlin plugin version aligned with DepsKt when upgrading. This checks compilation, leaving runtime tests, the full release inventory and Portal acceptance separate.
+
+## Remaining release checks
 
 Put the shared mechanics in DepsKt and the GitHub job in [MyWorkflows.kt][workflow]. Regenerate [drelease.yml][yaml] from the DSL. Today a matching tag builds, uploads the app ZIP and runs `publishAndReleaseToMavenCentral`. That task [explicitly enables automatic release][ext] even with the helper's `automaticRelease = false`. There is no manual approval between those steps.
 

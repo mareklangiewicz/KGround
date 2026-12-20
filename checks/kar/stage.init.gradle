@@ -1,0 +1,11 @@
+// Only the four projects needed by the consumer get a file repository.
+gradle.beforeProject { project ->
+    if (project.path in [':abcdk', ':tuplek', ':upue', ':kground']) {
+        project.pluginManager.withPlugin('maven-publish') {
+            project.publishing.repositories.maven {
+                name = 'KarCheck'
+                url = project.uri(project.providers.gradleProperty('karCheckRepo').get())
+            }
+        }
+    }
+}

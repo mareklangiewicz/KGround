@@ -27,6 +27,9 @@ jobs:
     - id: 'step-3'
       name: 'build'
       run: './gradlew build --no-configuration-cache --no-parallel'
+    - id: 'step-4'
+      name: 'Compile against staged Kotlin Archives'
+      run: 'bash checks/kar/run.sh'
   build-template-basic-for-UbuntuLatest:
     runs-on: 'ubuntu-latest'
     steps:

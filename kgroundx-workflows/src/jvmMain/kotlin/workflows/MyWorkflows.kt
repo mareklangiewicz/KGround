@@ -252,7 +252,7 @@ internal fun myDBuildExtraDirsForProject(projectName: String): List<String> = wh
  * passed in, not fetched), so tests can check it.
  */
 internal fun myDefaultBuildWorkflowForProject(projectName: String, isPublic: Boolean) =
-  myDefaultBuildWorkflow(extraDirs = myDBuildExtraDirsForProject(projectName), manualOnly = !isPublic)
+  myDefaultBuildWorkflow(projectName, manualOnly = !isPublic)
 
 /**
  * Public projects that publish nothing (apps, no publish plugin applied), so their drelease must not
@@ -263,7 +263,7 @@ private val MyUnpublishedPublicProjectsNames = setOf("kthreelhu")
 /** drelease is generated for public projects only (see [myDWorkflowNames]), so no private ones here. */
 internal fun myDefaultWorkflowForProject(dname: String, projectName: String, isPublic: Boolean) = myDefaultWorkflow(
   dname = dname,
-  dbuildExtraDirs = myDBuildExtraDirsForProject(projectName),
+  projectName = projectName,
   dbuildManualOnly = !isPublic,
   dreleasePackage = when(projectName) {
     "UWidgets" -> "packageDeb" // I can't do packageReleaseDeb because proguard only supports jvm18 and fails.
@@ -290,13 +290,13 @@ internal fun myDefaultWorkflowForProject(dname: String, projectName: String, isP
  */
 private fun myDefaultWorkflow(
   dname: String,
-  dbuildExtraDirs: List<String> = LO(),
+  projectName: String,
   dbuildManualOnly: Boolean = false,
   dreleasePackage: String? = null,
   dreleaseUpload: List<String> = LO(),
   dreleaseOssPublish: Boolean = false,
 ) = when (dname) {
-  "dbuild" -> myDefaultBuildWorkflow(extraDirs = dbuildExtraDirs, manualOnly = dbuildManualOnly)
+  "dbuild" -> myDefaultBuildWorkflow(projectName, manualOnly = dbuildManualOnly)
   "drelease" -> myDefaultReleaseWorkflow(
     env = if (dreleaseOssPublish) myOssPublishingSecretsEnv else MO(),
     dreleasePackage = dreleasePackage,
@@ -308,9 +308,9 @@ private fun myDefaultWorkflow(
 }
 
 private fun myDefaultBuildWorkflow(
+  projectName: String,
   runners: List<RunnerType> = LO(RunnerType.UbuntuLatest),
   env: Map<String, String> = MO(),
-  extraDirs: List<String> = LO(),
   /** true: runs only when dispatched by hand (private repos: no Actions minutes spent blindly on each push) */
   manualOnly: Boolean = false,
 ) = myWorkflow(
@@ -323,8 +323,12 @@ private fun myDefaultBuildWorkflow(
     job(
       id = "build-for-${runnerType::class.simpleName}",
       runsOn = runnerType,
-    ) { usesDefaultBuild() }
-    extraDirs.forEach { dir ->
+    ) {
+      usesDefaultBuild()
+      if (projectName == "KGround")
+        run(name = "Compile against staged Kotlin Archives", command = "bash checks/kar/run.sh")
+    }
+    myDBuildExtraDirsForProject(projectName).forEach { dir ->
       job(
         id = "build-$dir-for-${runnerType::class.simpleName}",
         runsOn = runnerType,
