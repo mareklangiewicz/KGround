@@ -20,3 +20,11 @@ plugins {
 // endregion [[Basic Root Build Imports and Plugs]]
 
 defaultGroupAndVerAndDescription(gradle.extLib)
+
+tasks.register("checkReleaseTag") {
+  val expected = "refs/tags/v${project.version}"
+  val ref = providers.environmentVariable("GITHUB_REF")
+  doLast {
+    check(ref.orNull == expected) { "Expected release ref $expected, got ${ref.orNull}" }
+  }
+}
