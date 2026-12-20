@@ -20,7 +20,9 @@ suspend fun ActionCoords.tryGenerateBindingsToDir(
 ) {
     val log = localULog()
     val fs = localUFileSys()
-    generateBinding(metadataRevision).forEach { binding ->
+    val bindings = generateBinding(metadataRevision)
+    if (bindings.isEmpty()) log.w("No bindings generated for $this. Check the repository name, path and version.")
+    bindings.forEach { binding ->
       val outputFile = outputDir / binding.filePath.toPath().name
       log.i("Trying to write binding to: $outputFile")
       val exists = fs.exists(outputFile)

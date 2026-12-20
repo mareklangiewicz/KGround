@@ -6,7 +6,7 @@ import io.github.typesafegithub.workflows.actions.actions.Checkout
 import io.github.typesafegithub.workflows.actions.actions.SetupJava
 import io.github.typesafegithub.workflows.actions.actions.UploadArtifact
 import io.github.typesafegithub.workflows.actions.endbug.AddAndCommit
-import io.github.typesafegithub.workflows.actions.gradle.ActionsDependencySubmission_Untyped
+import io.github.typesafegithub.workflows.actions.gradle.ActionsDependencySubmission
 import io.github.typesafegithub.workflows.actions.gradle.ActionsSetupGradle
 import io.github.typesafegithub.workflows.domain.JobOutputs
 import io.github.typesafegithub.workflows.domain.Mode
@@ -381,7 +381,7 @@ private fun myDefaultDependencySubmissionWorkflow(
     ) {
       uses(action = Checkout())
       usesJdk()
-      uses(action = ActionsDependencySubmission_Untyped())
+      uses(action = ActionsDependencySubmission(cacheProvider = ActionsDependencySubmission.CacheProvider.Basic))
     }
   }
 
@@ -420,6 +420,8 @@ fun JobBuilder<JobOutputs.EMPTY>.usesGradle(
   name = name,
   action = ActionsSetupGradle(
     gradleVersion = gradleVersion,
+    // Both Gradle actions default to the proprietary enhanced provider in v6.
+    cacheProvider = ActionsSetupGradle.CacheProvider.Basic,
   ),
   env = env,
 )
@@ -441,8 +443,8 @@ private fun JobBuilder<JobOutputs.EMPTY>.runGradleW(
 @Deprecated("Use generated: bindings/generated/ActionsSetupGradle.kt")
 class MyActionsSetupGradle(
   private val gradleVersion: String? = null, // null means it should try to use wrapper
-) : RegularAction<Action.Outputs>("gradle", "actions/setup-gradle", "v4") {
-  override fun toYamlArguments() = MONN("gradle-version" to gradleVersion)
+) : RegularAction<Action.Outputs>("gradle", "actions/setup-gradle", "v6") {
+  override fun toYamlArguments() = MONN("gradle-version" to gradleVersion, "cache-provider" to "basic")
   override fun buildOutputObject(stepId: String) = Outputs(stepId)
 }
 

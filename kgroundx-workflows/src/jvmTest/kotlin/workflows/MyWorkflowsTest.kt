@@ -16,6 +16,15 @@ class MyWorkflowsTest {
 
   @Test fun kgroundDBuildYamlIsUpToDate() = checkCommittedWorkflow("dbuild")
   @Test fun kgroundDReleaseYamlIsUpToDate() = checkCommittedWorkflow("drelease")
+  @Test fun kgroundDDepsubYamlIsUpToDate() = checkCommittedWorkflow("ddepsub")
+
+  @Test fun gradleActionsUseOpenSourceCaching() {
+    for (name in myDWorkflowNames(isPublic = true)) {
+      val yaml = myDefaultWorkflowForProject(name, "KGround", isPublic = true).generateYaml()
+      val steps = yaml.split("    - id:").filter { "uses: 'gradle/actions/" in it }
+      assertTrue(steps.isNotEmpty() && steps.all { "cache-provider: 'basic'" in it }, yaml)
+    }
+  }
 
   private fun checkCommittedWorkflow(name: String) {
     val committed = File("../.github/workflows/$name.yml")
