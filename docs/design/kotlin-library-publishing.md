@@ -64,9 +64,11 @@ The [full staging run at 11fb232a](https://github.com/mareklangiewicz/KGround/ac
 
 For the baseline, sum file sizes in the 45 Maven Central version directories (for example [tuplek](https://repo.maven.apache.org/maven2/pl/mareklangiewicz/tuplek/0.1.37/)). Both totals include detached signatures and exclude checksum sidecars and repository indexes. The staged files compressed to 4,651,041 bytes in a test ZIP. The original Portal upload size is unknown. Source, toolchain, version strings and signing keys also changed, so the difference cannot be attributed to KAR alone.
 
-## Remaining release checks
+## Release checks
 
-The [release workflow][yaml] builds, uploads the app ZIP and runs `publishAndReleaseToMavenCentral` on a matching tag. That task [explicitly enables automatic release][ext] even with the helper's `automaticRelease = false`. There is no manual approval between those steps. The staged check runs in dbuild only. Before releasing, gate publication on the checked revision, compare the tag with `v` plus the configured version, and scope the five existing secrets to the final publishing step in [MyWorkflows.kt][workflow]. Portal acceptance and consumer runtime behavior remain untested.
+On a tag push matching `v*.*.*`, [drelease][yaml] runs [`:checkReleaseTag`](../../build.gradle.kts) before the build. It requires the full GitHub ref to equal `refs/tags/v` plus the configured root project version. The same job builds and runs [signed staging](../../checks/kar/run.sh) on that checkout before uploading the app ZIP or publishing. This repeats the dbuild check even if the tagged commit never ran dbuild. Staging uses a disposable key and a synthetic version. The final Gradle invocation publishes separately with the configured version.
+
+The [generator][workflow] passes the five signing and Central secrets only to the final publishing step. The task `publishAndReleaseToMavenCentral` [explicitly enables automatic release][ext] even with the helper's `automaticRelease = false`. There is no manual approval. Choose an unpublished version before tagging. Production signing, Portal acceptance and consumer runtime behavior remain untested.
 
 [root]: https://repo.maven.apache.org/maven2/pl/mareklangiewicz/kground/0.1.37/kground-0.1.37.module
 [jvm]: https://repo.maven.apache.org/maven2/pl/mareklangiewicz/kground-jvm/0.1.37/kground-jvm-0.1.37.module

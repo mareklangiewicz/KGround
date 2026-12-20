@@ -14,17 +14,37 @@ import kotlin.test.fail
 
 class MyWorkflowsTest {
 
-  /**
-   * KGround's dbuild.yml is generated, and CI runs whatever is committed -- so a generator change
-   * that nobody re-injected would silently not happen. On mismatch the expected yaml is written
-   * next to this module's build outputs; copying it over the committed one is the regeneration.
-   */
-  @Test fun kgroundDBuildYamlIsUpToDate() {
-    val committed = File("../.github/workflows/dbuild.yml")
-    val expected = myDefaultBuildWorkflowForProject("KGround", isPublic = true).generateYaml()
+  @Test fun kgroundDBuildYamlIsUpToDate() = checkCommittedWorkflow("dbuild")
+  @Test fun kgroundDReleaseYamlIsUpToDate() = checkCommittedWorkflow("drelease")
+
+  private fun checkCommittedWorkflow(name: String) {
+    val committed = File("../.github/workflows/$name.yml")
+    val expected = myDefaultWorkflowForProject(name, "KGround", isPublic = true).generateYaml()
     if (committed.readText() == expected) return
-    val out = File("build/generated/dbuild.yml").apply { parentFile.mkdirs(); writeText(expected) }
+    val out = File("build/generated/$name.yml").apply { parentFile.mkdirs(); writeText(expected) }
     fail("${committed.canonicalPath} is out of date with the generator.\nRegenerate: cp ${out.canonicalPath} ${committed.canonicalPath}")
+  }
+
+  @Test fun kgroundReleaseChecksTheTagAndStagedArchivesBeforeUploadingOrPublishing() {
+    val yaml = myDefaultWorkflowForProject("drelease", "KGround", isPublic = true).generateYaml()
+    val steps = yaml.split("    - id:")
+    val required = listOf(
+      "actions/checkout@", "./gradlew :checkReleaseTag ", "./gradlew build ",
+      "bash checks/kar/run.sh", "actions/upload-artifact@", "./gradlew publishAndReleaseToMavenCentral ",
+    )
+    val positions = required.map { action -> steps.indexOfFirst { action in it } }
+    assertTrue(positions.first() > 0 && positions.zipWithNext().all { (a, b) -> a < b }, yaml)
+    assertTrue("continue-on-error: true" !in yaml, yaml)
+  }
+
+  @Test fun publishingSecretsAreOnlyAvailableToTheFinalCentralStep() {
+    for (project in listOf("KGround", "SMokK")) {
+      val yaml = myDefaultWorkflowForProject("drelease", project, isPublic = true).generateYaml()
+      val steps = yaml.split("    - id:")
+      assertTrue("./gradlew publishAndReleaseToMavenCentral " in steps.last(), yaml)
+      assertTrue(steps.dropLast(1).none { "secrets." in it }, yaml)
+      assertEquals(5, steps.last().lines().count { "secrets.KL_" in it }, yaml)
+    }
   }
 
   /** Private repos pay for Actions minutes, and nothing in them is released or watched by others. */
@@ -42,7 +62,9 @@ class MyWorkflowsTest {
   @Test fun releaseOfUnpublishedPublicProjectDoesNotPublishToCentral() {
     val yaml = myDefaultWorkflowForProject("drelease", "kthreelhu", isPublic = true).generateYaml()
     assertTrue("publishAndReleaseToMavenCentral" !in yaml, yaml)
+    assertTrue("secrets." !in yaml, yaml)
     val yamlPublishing = myDefaultWorkflowForProject("drelease", "SMokK", isPublic = true).generateYaml()
+    assertTrue("checkReleaseTag" !in yamlPublishing && "checks/kar" !in yamlPublishing, yamlPublishing)
     assertTrue("publishAndReleaseToMavenCentral" in yamlPublishing, yamlPublishing)
   }
 

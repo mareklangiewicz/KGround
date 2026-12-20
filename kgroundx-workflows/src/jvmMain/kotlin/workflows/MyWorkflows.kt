@@ -298,7 +298,7 @@ private fun myDefaultWorkflow(
 ) = when (dname) {
   "dbuild" -> myDefaultBuildWorkflow(projectName, manualOnly = dbuildManualOnly)
   "drelease" -> myDefaultReleaseWorkflow(
-    env = if (dreleaseOssPublish) myOssPublishingSecretsEnv else MO(),
+    projectName = projectName,
     dreleasePackage = dreleasePackage,
     dreleaseUpload = dreleaseUpload,
     dreleaseOssPublish = dreleaseOssPublish,
@@ -325,8 +325,7 @@ private fun myDefaultBuildWorkflow(
       runsOn = runnerType,
     ) {
       usesDefaultBuild()
-      if (projectName == "KGround")
-        run(name = "Compile against staged Kotlin Archives", command = "bash checks/kar/run.sh")
+      if (projectName == "KGround") checkKotlinArchives()
     }
     myDBuildExtraDirsForProject(projectName).forEach { dir ->
       job(
@@ -338,8 +337,8 @@ private fun myDefaultBuildWorkflow(
 }
 
 private fun myDefaultReleaseWorkflow(
+  projectName: String,
   runner: RunnerType = RunnerType.UbuntuLatest,
-  env: Map<String, String> = MO(),
   dreleasePackage: String? = null,
   dreleaseUpload: List<String> = LO(),
   dreleaseOssPublish: Boolean = false,
@@ -347,16 +346,18 @@ private fun myDefaultReleaseWorkflow(
   myWorkflow(
     name = "drelease",
     on = LO(Push(tags = LO("v*.*.*"))),
-    env = env,
   ) {
     job(
       id = "release",
       runsOn = runner,
     ) {
-      usesDefaultBuild()
+      setupDefaultBuild()
+      if (projectName == "KGround") runGradleW(":checkReleaseTag")
+      runGradleW("build")
+      if (projectName == "KGround") checkKotlinArchives()
       dreleasePackage?.let { runGradleW(it) }
       if (dreleaseUpload.isNotEmpty()) uses(action = UploadArtifact(path = dreleaseUpload))
-      if (dreleaseOssPublish) runGradleW("publishAndReleaseToMavenCentral")
+      if (dreleaseOssPublish) runGradleW("publishAndReleaseToMavenCentral", env = myOssPublishingSecretsEnv)
       // TODO_someday: consider sth like: https://github.com/ansman/sonatype-publish-fix
       // TODO_someday: something more like
       // github-workflows-kt/.github/workflows/release.main.kts
@@ -397,11 +398,18 @@ fun JobBuilder<JobOutputs.EMPTY>.usesJdk(
 )
 /** @param projectDir null means the repo root build; otherwise a separate build dir, via gradle -p */
 fun JobBuilder<JobOutputs.EMPTY>.usesDefaultBuild(projectDir: String? = null) {
+  setupDefaultBuild()
+  runGradleW("build", projectDir)
+}
+
+private fun JobBuilder<JobOutputs.EMPTY>.setupDefaultBuild() {
   uses(action = Checkout())
   usesJdk()
   usesGradle()
-  runGradleW("build", projectDir)
 }
+
+private fun JobBuilder<JobOutputs.EMPTY>.checkKotlinArchives() =
+  run(name = "Compile against staged Kotlin Archives", command = "bash checks/kar/run.sh")
 
 fun JobBuilder<JobOutputs.EMPTY>.usesGradle(
   vararg useNamedArgs: Unit,
@@ -416,7 +424,15 @@ fun JobBuilder<JobOutputs.EMPTY>.usesGradle(
   env = env,
 )
 
-fun JobBuilder<JobOutputs.EMPTY>.runGradleW(tasks: String, projectDir: String? = null) = run(
+fun JobBuilder<JobOutputs.EMPTY>.runGradleW(tasks: String, projectDir: String? = null) =
+  runGradleW(tasks, projectDir, env = MO())
+
+private fun JobBuilder<JobOutputs.EMPTY>.runGradleW(
+  tasks: String,
+  projectDir: String? = null,
+  env: Map<String, String>,
+) = run(
+  env = env,
   name = if (projectDir == null) tasks else "$tasks ($projectDir)",
   command = "./gradlew ${projectDir?.let { "-p $it " }.orEmpty()}$tasks --no-configuration-cache --no-parallel",
 )
