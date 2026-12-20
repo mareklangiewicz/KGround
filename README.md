@@ -22,3 +22,10 @@ streams, plus the small collection interfaces and encodings they build on). It k
 too: `pl.mareklangiewicz:upue` jumps from the 0.0.x line to KGround's version, and `kground`
 api-exposes it. Its old jvm/Truth-based test helper `upue-test` lives here as an unpublished,
 test-only module.
+
+## Multiplatform dependencies
+
+Starting with the next release after 0.1.37, use Kotlin Gradle Plugin 2.5.0 or newer
+and the root coordinate (for example, `pl.mareklangiewicz:kground`).
+JS and Linux x64 share a [Kotlin Archive](docs/design/kotlin-library-publishing.md)
+instead of separate `-js` and `-linuxx64` modules. JVM still has its own `-jvm` module.
