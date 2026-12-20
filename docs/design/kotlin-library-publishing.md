@@ -44,20 +44,29 @@ The November research note `kotlin-mpp-library-publishing.md` captured the RC. T
 
 My inference is that JetBrains is reducing the number of Maven files while retaining Gradle variant selection. There is no default-switch date established by these changes. The [publication ordering fix](https://github.com/JetBrains/kotlin/commit/054c57573d509f8c2d4ca43f87a844ea0da83878) also matters with today's format. Use `withType<MavenPublication>().configureEach` for custom hooks so late publications are covered. [Vanniktech already does this][callbacks]. Its [0.37.0 release matrix][vanrelease] only reports testing through KGP 2.4.0, so test the full combination in this repo.
 
-## Staged consumer check
+## Staged release check
 
-KGround’s [dbuild](../../.github/workflows/dbuild.yml) runs [checks/kar/run.sh](../../checks/kar/run.sh) after the root build. Dispatch it on the branch under test. The runner stages only abcdk, tuplek, upue and kground in a fresh file repository using a run-specific version and a disposable signing key. The [verifier](../../checks/kar/verify.py) checks JS and Linux API archive references, JVM metadata redirects and signatures on the two metadata files, KAR and JVM JAR per library.
+Dispatch [dbuild](../../.github/workflows/dbuild.yml) on the branch under test. After the root build, [run.sh](../../checks/kar/run.sh) uses a run-specific version and a disposable signing key. The [init script](../../checks/kar/stage.init.gradle) adds a fresh file repository to projects configured for Central. Only its repository-specific tasks run. This exercises the existing DepsKt signing workaround without production credentials.
 
-The [standalone consumer](../../checks/kar/build.gradle.kts) declares only kground. It requires Gradle metadata from the file repository for the entire pl.mareklangiewicz group. Its [common source](../../checks/kar/src/commonMain/kotlin/Consumer.kt) must compile for all three targets. Keep the consumer Kotlin plugin version aligned with DepsKt when upgrading. This checks compilation, leaving runtime tests, the full release inventory and Portal acceptance separate.
+The [verifier](../../checks/kar/verify.py) expects exactly the 27 coordinates above. It checks sources, signatures, Gradle file hashes and JVM redirects, JS and Linux API archive references, internal dependency versions and stable Kotlin requests in POM and Gradle metadata. A Kotlin preview or a change to the publication layout needs an explicit update here.
+
+The [standalone consumer](../../checks/kar/build.gradle.kts) declares only kground. It requires Gradle metadata from the file repository for the entire pl.mareklangiewicz group. Its [common source](../../checks/kar/src/commonMain/kotlin/Consumer.kt) must compile for JVM, JS and Linux x64. Keep the consumer Kotlin plugin version aligned with DepsKt when upgrading. The [first run](https://github.com/mareklangiewicz/KGround/actions/runs/50669594902) verified consumption with four staged libraries and 16 signatures.
+
+## Signed publication measurements
+
+The [full staging run at 11fb232a](https://github.com/mareklangiewicz/KGround/actions/runs/50670532192/job/156353325301) verified all 148 signatures and compiled the consumer on all three targets. All three template builds passed too.
+
+| Measure | Central 0.1.37 | Staged KAR | Reduction |
+|---|---:|---:|---:|
+| Coordinates | 45 | 27 | 40.0% |
+| Files including signatures | 476 | 296 | 37.8% |
+| Bytes including signatures | 7,544,702 | 5,197,699 | 31.1% |
+
+For the baseline, sum file sizes in the 45 Maven Central version directories (for example [tuplek](https://repo.maven.apache.org/maven2/pl/mareklangiewicz/tuplek/0.1.37/)). Both totals include detached signatures and exclude checksum sidecars and repository indexes. The staged files compressed to 4,651,041 bytes in a test ZIP. The original Portal upload size is unknown. Source, toolchain, version strings and signing keys also changed, so the difference cannot be attributed to KAR alone.
 
 ## Remaining release checks
 
-Put the shared mechanics in DepsKt and the GitHub job in [MyWorkflows.kt][workflow]. Regenerate [drelease.yml][yaml] from the DSL. Today a matching tag builds, uploads the app ZIP and runs `publishAndReleaseToMavenCentral`. That task [explicitly enables automatic release][ext] even with the helper's `automaticRelease = false`. There is no manual approval between those steps.
-
-1. On GitHub, publish to a clean, named file repository with a unique test version. Use only its repository-specific tasks, never the aggregate `publish` that [includes remote repositories][gradle]. Use disposable signing credentials for signing tests. Keep production credentials out of this job. On tags check that the tag equals `v` plus the configured version, and scope the five existing secrets to the final publishing step.
-2. Compare the output to the table above. Fail on extra or missing coordinates, unresolved `available-at` paths, missing sources or signatures, or intra-repo dependencies pointing at a different version. Inspect POM and module dependency requests for Kotlin prereleases on stable tags. Allow exceptions deliberately if following Kotlin previews is part of the release policy.
-3. Compile a separate consumer on the current Kotlin line against `pl.mareklangiewicz:kground` using that repository exclusively for the test coordinates. Exercise the [transitive APIs](../../kground/build.gradle.kts) of abcdk, tuplek and upue on JVM, JS and Linux x64. No composite substitution, local Maven cache fallback or project dependencies. Confirm that JS and Linux resolve through the archive, and that JVM still resolves through the JVM publication.
-4. Check the 27-coordinate layout and measure the signed bundle. Compare with 0.1.37 for information only. If the archive changes upstream, update the checks alongside the Kotlin upgrade.
+The [release workflow][yaml] builds, uploads the app ZIP and runs `publishAndReleaseToMavenCentral` on a matching tag. That task [explicitly enables automatic release][ext] even with the helper's `automaticRelease = false`. There is no manual approval between those steps. The staged check runs in dbuild only. Before releasing, gate publication on the checked revision, compare the tag with `v` plus the configured version, and scope the five existing secrets to the final publishing step in [MyWorkflows.kt][workflow]. Portal acceptance and consumer runtime behavior remain untested.
 
 [root]: https://repo.maven.apache.org/maven2/pl/mareklangiewicz/kground/0.1.37/kground-0.1.37.module
 [jvm]: https://repo.maven.apache.org/maven2/pl/mareklangiewicz/kground-jvm/0.1.37/kground-jvm-0.1.37.module
