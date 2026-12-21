@@ -27,12 +27,12 @@ Dry runs of the root publication metadata task for each standalone template libr
 
 Running `gndx gradle run :tuplek:generateMetadataFileForKotlinMultiplatformPublication` produced `tuplek/build/kar/tuplek.kar.xz` (9,612 bytes). Decompressing XZ and checking the ZIP confirmed `metadata/commonMain`, `platform/js` and `platform/linuxX64`. In `tuplek/build/publications/kotlinMultiplatform/module.json`, JS API, JS runtime, Linux API and common metadata all reference the same versioned archive URL with a matching SHA-256. JVM variants point to `tuplek-jvm`. The JS API requests stable Kotlin stdlib 2.5.0. This check generated files only. Signing and uploading remain untested.
 
-## Publishing with DepsKt 0.4.76
+## Publishing with DepsKt 0.4.77
 
 1. **Keep `publish = LibPublish(toCentral = true)` visible.** The [USpek incident][incident] explains why platform flags and copied plugin headers are bad places for release intent. Preserve `null` for unpublished modules, `LibPublish()` for local publishing, and artifact ID overrides. Let KGP create the variants and vanniktech handle Central, as in [JetBrains' tutorial](https://kotlinlang.org/docs/multiplatform/multiplatform-publish-libraries-to-maven.html). Version 0.37.0 [already reduces checksum files and logs deployment IDs][vanrelease].
 2. **Let [templatefun][template] apply Vanniktech.** Starting with DepsKt 0.4.76, `defaultPublishingOrNot` applies the plugin before configuring publishing whenever a module supplies `LibPublish`. [templatefun supplies the implementation][classpath]. KGround and the three templates no longer need root version declarations or module plugin requests. Upgrade the settings plugin before syncing these headers to another build. Keep explicit requests where scripts use generated DSL accessors.
 3. **Leave unpublished modules free of publishing plugins.** An explicit request for the [full plugin][full] applies its [base][base] and Gradle Maven Publish, so KGP can create [local publications][gradle] even without `LibPublish`. Avoid [global `mavenCentralPublishing=true`][props] too. It can enable Central independently of the helper.
-4. **Keep the file-based signing workaround.** [DepsKt][utils] expands `override:file:…` via project properties and reconfigures signing using `findProperty`. Version 0.4.76 removes debug output containing override paths, lengths and hashes. [Vanniktech][ext] still reads `providers.gradleProperty`. The signing pilot below shows when these two sources differ.
+4. **Let [Vanniktech][ext] configure environment-based signing.** [DepsKt][utils] expands `override:file:…` via project properties. It reconfigures signing only when the effective key, key ID or password differs from the values exposed by `providers.gradleProperty`. The signing pilot below covers both paths.
 
 ### Composite publishing pilot, 2026-12-21
 
@@ -71,7 +71,7 @@ for JVM, JS and Linux x64. No Central upload was involved.
 [DepsKt 7351b61](https://github.com/mareklangiewicz/DepsKt/commit/7351b61) leaves Vanniktech's
 signatory in place when the project and Gradle providers agree on the key, key ID and password.
 A project override can change just the password, so checking the key alone would miss a case.
-This change postdates the 0.4.76 pin.
+This change shipped in DepsKt 0.4.77.
 
 The [KGround pilot](https://github.com/mareklangiewicz/KGround/actions/runs/50790103849)
 used a [temporary staging script](https://github.com/mareklangiewicz/KGround/blob/c02a6ce7/checks/kar/run.sh)
@@ -113,7 +113,7 @@ For a template, add `--dir=template-full` before `--` and substitute the desired
 
 ## Staged release check
 
-Dispatch [dbuild](../../.github/workflows/dbuild.yml) on the branch under test. After the root build, [run.sh](../../checks/kar/run.sh) uses a run-specific version and a disposable signing key. The [init script](../../checks/kar/stage.init.gradle) adds a fresh file repository to projects configured for Central. Staging repeats the root registration checks before running the repository-specific tasks, including on release tags. This exercises the existing DepsKt signing workaround without production credentials.
+Dispatch [dbuild](../../.github/workflows/dbuild.yml) on the branch under test. After the root build, [run.sh](../../checks/kar/run.sh) uses a run-specific version and a disposable signing key. The [init script](../../checks/kar/stage.init.gradle) adds a fresh file repository to projects configured for Central. Staging repeats the root registration checks before running the repository-specific tasks, including on release tags. The runner supplies the disposable key through the environment, exercising Vanniktech’s standard signing path.
 
 The [verifier](../../checks/kar/verify.py) expects exactly the 27 coordinates above. It checks sources, signatures, Gradle file hashes and JVM redirects, JS and Linux API archive references, internal dependency versions and stable Kotlin requests in POM and Gradle metadata. A Kotlin preview or a change to the publication layout needs an explicit update here.
 
@@ -158,7 +158,7 @@ The [generator][workflow] passes the five signing and Central secrets only to th
 [incident]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/docs/design/publish-intent-per-module.md
 [classpath]: https://github.com/mareklangiewicz/DepsKt/blob/45a770a/templatefun/build.gradle.kts
 [template]: https://github.com/mareklangiewicz/DepsKt/blob/45a770a/templatefun/src/main/kotlin/pl/mareklangiewicz/templatefun/KotlinModuleBuildTemplate.kt
-[utils]: https://github.com/mareklangiewicz/DepsKt/blob/45a770a/deps/src/main/kotlin/utils/Utils.kt#L170-L227
+[utils]: https://github.com/mareklangiewicz/DepsKt/blob/9041aa4/deps/src/main/kotlin/utils/Utils.kt#L170-L218
 [plugs]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/deps/src/main/kotlin/deps/Plugs.kt
 [vers]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/deps/src/main/kotlin/deps/Vers.kt
 [deps]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/deps/src/main/kotlin/deps/Deps.kt
