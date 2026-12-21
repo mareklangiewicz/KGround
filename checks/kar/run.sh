@@ -12,6 +12,7 @@ mkdir -m 700 "$GNUPGHOME"
 gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'KGround CI <ci@example.invalid>' rsa2048 sign 1d
 key=$(gpg --batch --armor --export-secret-keys)
 ORG_GRADLE_PROJECT_signingInMemoryKey="$key" ORG_GRADLE_PROJECT_signingInMemoryKeyPassword='' \
-  ./gradlew "${args[@]}" -I checks/kar/stage.init.gradle publishAllPublicationsToKarCheckRepository
+  ./gradlew "${args[@]}" -I checks/kar/publications.init.gradle -I checks/kar/stage.init.gradle \
+    publishAllPublicationsToKarCheckRepository
 python3 checks/kar/verify.py "$repo" "$version"
 ./gradlew "${args[@]}" -p checks/kar compileKotlinJvm compileKotlinJs compileKotlinLinuxX64

@@ -26,6 +26,16 @@ class MyWorkflowsTest {
     }
   }
 
+  @Test fun onlyKGroundChecksPublicationRegistrationInEveryBuild() {
+    val script = "checks/kar/publications.init.gradle"
+    val build = myDefaultBuildWorkflowForProject("KGround", isPublic = true).generateYaml()
+    val commands = build.lines().filter { "run: './gradlew " in it }
+    assertEquals(4, commands.size)
+    assertTrue(commands.all { script in it }, build)
+    val other = myDefaultBuildWorkflowForProject("AreaKim", isPublic = true).generateYaml()
+    assertTrue(script !in other, other)
+  }
+
   @Test fun onlyKGroundBuildsUseJobScopedCaches() {
     val build = myDefaultBuildWorkflowForProject("KGround", isPublic = true).generateYaml()
     val caches = build.split("    - id:").filter { "uses: 'actions/cache@" in it }

@@ -76,9 +76,23 @@ The November research note `kotlin-mpp-library-publishing.md` captured the RC. T
 
 My inference is that JetBrains is reducing the number of Maven files while retaining Gradle variant selection. There is no default-switch date established by these changes. The [publication ordering fix](https://github.com/JetBrains/kotlin/commit/054c57573d509f8c2d4ca43f87a844ea0da83878) also matters with today's format. Use `withType<MavenPublication>().configureEach` for custom hooks so late publications are covered. [Vanniktech already does this][callbacks]. Its [0.37.0 release matrix][vanrelease] only reports testing through KGP 2.4.0, so test the full combination in this repo.
 
+## Checking publication registration
+
+Every KGround dbuild job runs [publications.init.gradle](../../checks/kar/publications.init.gradle)
+during configuration. It checks the complete set of module paths and publication names in each
+build. KGround publishers must register Maven Local and Central. Template publishers must
+register Maven Local without Central. An empty list means the module must have no Maven
+Publish plugin, publishing extension or local or Central publish task.
+
+When adding a module or changing its targets, review its entry in that script. Changes to
+Central coordinates also need a review of [verify.py](../../checks/kar/verify.py).
+For a configuration-only check from the repository root, run
+`gndx gradle run help --no-stage --output -- --no-configuration-cache -I "$PWD/checks/kar/publications.init.gradle"`.
+For a template, add `--dir=template-full` before `--` and substitute the desired directory.
+
 ## Staged release check
 
-Dispatch [dbuild](../../.github/workflows/dbuild.yml) on the branch under test. After the root build, [run.sh](../../checks/kar/run.sh) uses a run-specific version and a disposable signing key. The [init script](../../checks/kar/stage.init.gradle) adds a fresh file repository to projects configured for Central. Only its repository-specific tasks run. This exercises the existing DepsKt signing workaround without production credentials.
+Dispatch [dbuild](../../.github/workflows/dbuild.yml) on the branch under test. After the root build, [run.sh](../../checks/kar/run.sh) uses a run-specific version and a disposable signing key. The [init script](../../checks/kar/stage.init.gradle) adds a fresh file repository to projects configured for Central. Staging repeats the root registration checks before running the repository-specific tasks, including on release tags. This exercises the existing DepsKt signing workaround without production credentials.
 
 The [verifier](../../checks/kar/verify.py) expects exactly the 27 coordinates above. It checks sources, signatures, Gradle file hashes and JVM redirects, JS and Linux API archive references, internal dependency versions and stable Kotlin requests in POM and Gradle metadata. A Kotlin preview or a change to the publication layout needs an explicit update here.
 

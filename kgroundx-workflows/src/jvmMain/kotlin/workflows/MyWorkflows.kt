@@ -428,7 +428,7 @@ private fun JobBuilder<JobOutputs.EMPTY>.buildWithJobCache(projectDir: String? =
   usesJdk()
   uses(action = ActionsSetupGradle(cacheProvider = ActionsSetupGradle.CacheProvider.Basic, cacheDisabled = true))
   uses(name = "Cache Gradle dependencies and build outputs", action = JobGradleCache())
-  runGradleW("build", projectDir)
+  runGradleW("build", projectDir, env = MO(), initScript = "checks/kar/publications.init.gradle")
 }
 
 private fun JobBuilder<JobOutputs.EMPTY>.setupDefaultBuild() {
@@ -462,10 +462,12 @@ private fun JobBuilder<JobOutputs.EMPTY>.runGradleW(
   tasks: String,
   projectDir: String? = null,
   env: Map<String, String>,
+  initScript: String? = null,
 ) = run(
   env = env,
   name = if (projectDir == null) tasks else "$tasks ($projectDir)",
-  command = "./gradlew ${projectDir?.let { "-p $it " }.orEmpty()}$tasks --no-configuration-cache --no-parallel",
+  command = "./gradlew ${projectDir?.let { "-p $it " }.orEmpty()}$tasks --no-configuration-cache --no-parallel" +
+    initScript?.let { " -I \"\$PWD/$it\"" }.orEmpty(),
 )
 
 // Not deleting for a while.

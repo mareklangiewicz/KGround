@@ -1,0 +1,44 @@
+// Check registration after all plugins have configured their publications, without running publish tasks.
+gradle.projectsEvaluated {
+    if (gradle.parent != null) return // Ignore included builds such as a local DepsKt.
+    def root = gradle.rootProject
+    def kmp = ['jvm', 'kotlinMultiplatform']
+    def expected = [
+        'KGround': [
+            ':abcdk': kmp, ':tuplek': kmp, ':upue': kmp, ':upue-test': [],
+            ':kground': kmp, ':kground-io': kmp, ':kgroundx': kmp, ':kgroundx-io': kmp,
+            ':kgroundx-maintenance': kmp, ':kgroundx-experiments': kmp,
+            ':kgroundx-workflows': kmp, ':kgroundx-jupyter': kmp, ':kgroundx-app': ['maven'],
+            ':kommand-line': kmp, ':kommand-samples': kmp,
+        ],
+        'template-basic': [
+            ':template-basic-lib': kmp, ':template-basic-app': kmp, ':template-basic-jvm-cli-app': ['maven'],
+        ],
+        'template-full': [
+            ':template-full-lib': ['android', 'jvm', 'kotlinMultiplatform'],
+            ':template-full-app': [], ':template-full-andro-app': [], ':template-full-jvm-cli-app': ['maven'],
+        ],
+        'template-andro': [
+            ':template-andro-lib': ['android', 'kotlinMultiplatform'], ':template-andro-app': ['debug'],
+        ],
+    ][root.name]
+    assert expected != null : "Unknown build ${root.name}"
+    assert root.subprojects*.path.toSet() == expected.keySet()
+
+    root.subprojects.each { p ->
+        def names = expected[p.path]
+        def published = !names.isEmpty()
+        def central = published && root.name == 'KGround'
+        def publishing = p.extensions.findByName('publishing')
+        def tasks = p.tasks.names
+        println "Checking ${p.path}: expected publications=$names central=$central"
+        assert p.pluginManager.hasPlugin('maven-publish') == published
+        assert (publishing != null) == published
+        assert tasks.contains('publishToMavenLocal') == published
+        assert tasks.contains('publishToMavenCentral') == central
+        if (published) {
+            assert publishing.publications.names == names.toSet()
+            assert publishing.repositories.names.any { it.equalsIgnoreCase('MavenCentral') } == central
+        }
+    }
+}
