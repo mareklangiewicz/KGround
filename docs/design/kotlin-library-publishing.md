@@ -30,9 +30,28 @@ Running `gndx gradle run :tuplek:generateMetadataFileForKotlinMultiplatformPubli
 ## Further simplifications for the shared build
 
 1. **Keep `publish = LibPublish(toCentral = true)` visible.** The [USpek incident][incident] explains why platform flags and copied plugin headers are bad places for release intent. Preserve `null` for unpublished modules, `LibPublish()` for local publishing, and artifact ID overrides. Let KGP create the variants and vanniktech handle Central, as in [JetBrains' tutorial](https://kotlinlang.org/docs/multiplatform/multiplatform-publish-libraries-to-maven.html). Version 0.37.0 [already reduces checksum files and logs deployment IDs][vanrelease].
-2. **Make that call the only setup needed in ordinary modules.** Today the [root](../../build.gradle.kts) resolves the plugin to avoid a version conflict, each [module](../../kground/build.gradle.kts) applies it again, and [templatefun][template] checks for it. Yet [templatefun already depends on the implementation][classpath]. Pilot `pluginManager.apply("com.vanniktech.maven.publish")` inside the non-null branch of `defaultPublishingOrNot`, before configuring the extension. Remove the corresponding plugin request and unused import from the pilot module. Once all requests are gone, test removing the root version declaration too. Keep explicit plugin requests where scripts use generated DSL accessors. Test published and composite DepsKt, JVM, KMP, Jupyter and the Android templates before syncing regions. This is a proposed change, not a verified classpath fix.
+2. **Make that call the only setup needed in ordinary modules.** Today the [root](../../build.gradle.kts) resolves the plugin to avoid a version conflict, each [module](../../kground/build.gradle.kts) applies it again, and [templatefun][template] checks for it. Yet [templatefun already depends on the implementation][classpath]. Pilot `pluginManager.apply("com.vanniktech.maven.publish")` inside the non-null branch of `defaultPublishingOrNot`, before configuring the extension. Remove the corresponding plugin request and unused import from the pilot module. Once all requests are gone, test removing the root version declaration too. Keep explicit plugin requests where scripts use generated DSL accessors. Test published and composite DepsKt, JVM, KMP, Jupyter and the Android templates before syncing regions. The two-module composite pilot below covers the first step.
 3. **Check the negative case.** [upue-test](../../upue-test/build.gradle.kts) applies the full plugin despite omitting `LibPublish`. The [full plugin][full] applies its [base][base], which applies Gradle Maven Publish. KGP can therefore still create [local publication tasks][gradle]. Also, [a global `mavenCentralPublishing=true`][props] can enable Central independently of the helper. I found no such setting in the tracked build. Avoid it across these repos. Assert no Central tasks for this module today and no Maven publications after removing the plugin. Switching to the base plugin everywhere would still apply Maven Publish.
 4. **Separate local credential handling from CI.** [DepsKt][utils] expands `override:file:…` via project properties, then reconfigures signing using `findProperty`. [Vanniktech][ext] still reads `providers.gradleProperty`. CI already provides standard environment variables. Test that path with a disposable signing key and no workaround. Keep the local fallback until file-based users have moved to supplying those variables before Gradle starts. Remove debug logging of override paths and secret-derived hashes. Keep signing required for real releases.
+
+### Composite publishing pilot, 2026-12-21
+
+With local DepsKt `4f6f7ef`, I temporarily removed the Vanniktech import and plugin request
+from both `:tuplek` and `:upue-test`. The root version declaration stayed in place. A temporary
+settings banner and `:buildEnvironment` showing `project ':DepsKt:templatefun'` confirmed both
+composite bindings. Configuration-time assertions gave these results.
+
+| Module | Intent | Maven publications | Other checks |
+|---|---|---|---|
+| tuplek | `LibPublish(toCentral = true)` | jvm, kotlinMultiplatform | Central repository and publish task, both signing tasks, KAR packing task |
+| tuplek | `LibPublish()` | jvm, kotlinMultiplatform | Maven Local task, both signing tasks, KAR packing task, no Central tasks or repository |
+| upue-test | omitted | none | No Maven Publish plugin, publishing extension or publish tasks |
+
+Before removing the explicit request, upue-test had both publications and no Central tasks.
+I restored both build scripts after the pilot because published DepsKt 0.4.75 still requires
+the plugin request for tuplek and the two modules share a synced header. Repeat these checks
+with a published successor before migrating the shared header. This pilot inspected task
+registration only. It did not execute signing, packing or uploads.
 
 ## What changed upstream
 
