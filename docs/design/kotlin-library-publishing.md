@@ -32,7 +32,7 @@ Running `gndx gradle run :tuplek:generateMetadataFileForKotlinMultiplatformPubli
 1. **Keep `publish = LibPublish(toCentral = true)` visible.** The [USpek incident][incident] explains why platform flags and copied plugin headers are bad places for release intent. Preserve `null` for unpublished modules, `LibPublish()` for local publishing, and artifact ID overrides. Let KGP create the variants and vanniktech handle Central, as in [JetBrains' tutorial](https://kotlinlang.org/docs/multiplatform/multiplatform-publish-libraries-to-maven.html). Version 0.37.0 [already reduces checksum files and logs deployment IDs][vanrelease].
 2. **Let [templatefun][template] apply Vanniktech.** Starting with DepsKt 0.4.76, `defaultPublishingOrNot` applies the plugin before configuring publishing whenever a module supplies `LibPublish`. [templatefun supplies the implementation][classpath]. KGround and the three templates no longer need root version declarations or module plugin requests. Upgrade the settings plugin before syncing these headers to another build. Keep explicit requests where scripts use generated DSL accessors.
 3. **Leave unpublished modules free of publishing plugins.** An explicit request for the [full plugin][full] applies its [base][base] and Gradle Maven Publish, so KGP can create [local publications][gradle] even without `LibPublish`. Avoid [global `mavenCentralPublishing=true`][props] too. It can enable Central independently of the helper.
-4. **Keep the file-based signing workaround.** [DepsKt][utils] expands `override:file:…` via project properties and reconfigures signing using `findProperty`. Version 0.4.76 removes debug output containing override paths, lengths and hashes. [Vanniktech][ext] still reads `providers.gradleProperty`. Test CI signing with a disposable key and the workaround disabled before considering its removal.
+4. **Keep the file-based signing workaround.** [DepsKt][utils] expands `override:file:…` via project properties and reconfigures signing using `findProperty`. Version 0.4.76 removes debug output containing override paths, lengths and hashes. [Vanniktech][ext] still reads `providers.gradleProperty`. The signing pilot below shows when these two sources differ.
 
 ### Composite publishing pilot, 2026-12-21
 
@@ -65,6 +65,27 @@ passed all four standard dbuild jobs. KGround and each template reported `DepsSe
 without composite substitution, runner-local plugin publication or pilot assertions.
 Signed staging verified 27 coordinates and 148 signatures. The isolated consumer compiled
 for JVM, JS and Linux x64. No Central upload was involved.
+
+### Signing pilot, 2026-12-21
+
+[DepsKt 7351b61](https://github.com/mareklangiewicz/DepsKt/commit/7351b61) leaves Vanniktech's
+signatory in place when the project and Gradle providers agree on the key, key ID and password.
+A project override can change just the password, so checking the key alone would miss a case.
+This change postdates the 0.4.76 pin.
+
+The [KGround pilot](https://github.com/mareklangiewicz/KGround/actions/runs/50790103849)
+used a [temporary staging script](https://github.com/mareklangiewicz/KGround/blob/c02a6ce7/checks/kar/run.sh)
+to include that DepsKt commit as a composite. Two runner-only log markers counted calls to
+the helper and to the fallback. Each case used a fresh disposable key, keyring, repository
+and version. All four verified 148 signatures across 27 coordinates and passed the isolated
+JVM, JS and Linux x64 consumer checks.
+
+| Signing input | Modules requiring the fallback |
+|---|---:|
+| Environment, empty password and no key ID | 0 of 14 |
+| Environment, protected key with key ID | 0 of 14 |
+| Protected key and ID from environment, password from first line of file | 14 of 14 |
+| Key from full file, ID from environment, password from first line of file | 14 of 14 |
 
 ## What changed upstream
 
