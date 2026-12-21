@@ -1,0 +1,18 @@
+// Configuration assertions for the temporary composite pilot.
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    if (!(root.name in ['KGround', 'template-basic', 'template-full', 'template-andro'])) return
+    root.subprojects.each { p ->
+        def pub = p.extensions.findByName('publishing')
+        def central = p.tasks.names.contains('publishToMavenCentral')
+        println "PILOT ${p.path} publications=${pub?.publications?.names} central=$central"
+        if (p.name in ['upue-test', 'template-full-app', 'template-full-andro-app']) {
+            assert !p.pluginManager.hasPlugin('maven-publish')
+            assert pub == null
+        } else {
+            assert pub != null && !pub.publications.names.empty
+            assert p.tasks.names.contains('publishToMavenLocal')
+            assert central == (root.name == 'KGround')
+        }
+    }
+}

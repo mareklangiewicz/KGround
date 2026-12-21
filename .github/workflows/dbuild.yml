@@ -41,9 +41,12 @@ jobs:
           gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/*.versions.toml') }}-
           gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
     - id: 'step-4'
+      name: 'Include pinned DepsKt pilot'
+      run: 'bash checks/kar/pilot.sh'
+    - id: 'step-5'
       name: 'build'
       run: './gradlew build --no-configuration-cache --no-parallel'
-    - id: 'step-5'
+    - id: 'step-6'
       name: 'Compile against staged Kotlin Archives'
       run: 'bash checks/kar/run.sh'
   build-template-basic-for-UbuntuLatest:
@@ -76,6 +79,9 @@ jobs:
           gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/*.versions.toml') }}-
           gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
     - id: 'step-4'
+      name: 'Include pinned DepsKt pilot'
+      run: 'bash checks/kar/pilot.sh'
+    - id: 'step-5'
       name: 'build (template-basic)'
       run: './gradlew -p template-basic build --no-configuration-cache --no-parallel'
   build-template-full-for-UbuntuLatest:
@@ -108,6 +114,9 @@ jobs:
           gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/*.versions.toml') }}-
           gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
     - id: 'step-4'
+      name: 'Include pinned DepsKt pilot'
+      run: 'bash checks/kar/pilot.sh'
+    - id: 'step-5'
       name: 'build (template-full)'
       run: './gradlew -p template-full build --no-configuration-cache --no-parallel'
   build-template-andro-for-UbuntuLatest:
@@ -140,5 +149,8 @@ jobs:
           gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/*.versions.toml') }}-
           gradle-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
     - id: 'step-4'
+      name: 'Include pinned DepsKt pilot'
+      run: 'bash checks/kar/pilot.sh'
+    - id: 'step-5'
       name: 'build (template-andro)'
       run: './gradlew -p template-andro build --no-configuration-cache --no-parallel'

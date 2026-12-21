@@ -428,6 +428,7 @@ private fun JobBuilder<JobOutputs.EMPTY>.buildWithJobCache(projectDir: String? =
   usesJdk()
   uses(action = ActionsSetupGradle(cacheProvider = ActionsSetupGradle.CacheProvider.Basic, cacheDisabled = true))
   uses(name = "Cache Gradle dependencies and build outputs", action = JobGradleCache())
+  run(name = "Include pinned DepsKt pilot", command = "bash checks/kar/pilot.sh")
   runGradleW("build", projectDir)
 }
 
