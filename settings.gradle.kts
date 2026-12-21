@@ -59,7 +59,7 @@ gradle.extLib = lib(
     name = "KGround",
     description = "Kotlin Common Ground.",
     githubUrl = "https://github.com/mareklangiewicz/KGround",
-    version = providers.gradleProperty("karCheckVersion").orNull?.let { Ver(it) } ?: Ver(0, 1, 38),
+    version = providers.gradleProperty("karCheckVersion").orNull?.let { Ver(it) } ?: Ver(0, 1, 39),
     // https://central.sonatype.com/artifact/pl.mareklangiewicz/kground/
     // https://github.com/mareklangiewicz/KGround/releases
   ),
