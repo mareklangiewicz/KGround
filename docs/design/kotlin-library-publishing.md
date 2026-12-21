@@ -17,7 +17,7 @@ I fetched the 0.1.37 Gradle Module Metadata from Maven Central for all 15 projec
 
 The release dry run scheduled 27 publication tasks, each with a matching signing task. All 13 KMP libraries pack a KAR, even the four JVM-only KMP modules. Each retains a separate JVM publication. The plain JVM app keeps one publication. No separate JS or Linux x64 publications remain, matching [JetBrains' publication test][layout]. This is a 40% reduction in Maven coordinates. File count, bundle size and build time are separate measurements.
 
-**All 45 files request `org.jetbrains.kotlin:kotlin-stdlib:2.5.0-Beta1` in the first variant.** See the [root][root], [JVM][jvm], [JS][js], [Linux][linux] and [app][app] examples. This is a dependency request, not proof of the version resolved by every consumer. The root records Gradle 9.7.1. Today's tree still says 0.1.37 but uses [Gradle 9.9.4](../../gradle/wrapper/gradle-wrapper.properties) and DepsKt 0.4.75, which selects Kotlin **2.5.0** and vanniktech **0.37.0** through [Plugs.kt][plugs], [Vers.kt][vers] and [Deps.kt][deps]. Verify stable dependencies in a freshly generated publication under a new version. Updating the checkout cannot change 0.1.37 on Central.
+**All 45 files request `org.jetbrains.kotlin:kotlin-stdlib:2.5.0-Beta1` in the first variant.** See the [root][root], [JVM][jvm], [JS][js], [Linux][linux] and [app][app] examples. This is a dependency request, not proof of the version resolved by every consumer. The root records Gradle 9.7.1. The 2026-12-20 snapshot still says 0.1.37 but uses [Gradle 9.9.4](../../gradle/wrapper/gradle-wrapper.properties) and DepsKt 0.4.75, which selects Kotlin **2.5.0** and vanniktech **0.37.0** through [Plugs.kt][plugs], [Vers.kt][vers] and [Deps.kt][deps]. Verify stable dependencies in a freshly generated publication under a new version. Updating the checkout cannot change 0.1.37 on Central.
 
 To reproduce the inventory, read the first variant's `dependencies` and collect distinct `variants[].available-at.module` from each root. Fetch each target's own `.module` using its artifact ID in both the directory and filename. Count by request path because target metadata can refer back to the root in `component`. The check covered metadata, not signatures or every binary.
 
@@ -27,12 +27,12 @@ Dry runs of the root publication metadata task for each standalone template libr
 
 Running `gndx gradle run :tuplek:generateMetadataFileForKotlinMultiplatformPublication` produced `tuplek/build/kar/tuplek.kar.xz` (9,612 bytes). Decompressing XZ and checking the ZIP confirmed `metadata/commonMain`, `platform/js` and `platform/linuxX64`. In `tuplek/build/publications/kotlinMultiplatform/module.json`, JS API, JS runtime, Linux API and common metadata all reference the same versioned archive URL with a matching SHA-256. JVM variants point to `tuplek-jvm`. The JS API requests stable Kotlin stdlib 2.5.0. This check generated files only. Signing and uploading remain untested.
 
-## Further simplifications for the shared build
+## Publishing with DepsKt 0.4.76
 
 1. **Keep `publish = LibPublish(toCentral = true)` visible.** The [USpek incident][incident] explains why platform flags and copied plugin headers are bad places for release intent. Preserve `null` for unpublished modules, `LibPublish()` for local publishing, and artifact ID overrides. Let KGP create the variants and vanniktech handle Central, as in [JetBrains' tutorial](https://kotlinlang.org/docs/multiplatform/multiplatform-publish-libraries-to-maven.html). Version 0.37.0 [already reduces checksum files and logs deployment IDs][vanrelease].
-2. **Make that call the only setup needed in ordinary modules.** Today the [root](../../build.gradle.kts) resolves the plugin to avoid a version conflict, each [module](../../kground/build.gradle.kts) applies it again, and [templatefun][template] checks for it. Yet [templatefun already depends on the implementation][classpath]. Pilot `pluginManager.apply("com.vanniktech.maven.publish")` inside the non-null branch of `defaultPublishingOrNot`, before configuring the extension. Remove the corresponding plugin request and unused import from the pilot module. Once all requests are gone, test removing the root version declaration too. Keep explicit plugin requests where scripts use generated DSL accessors. Test published and composite DepsKt, JVM, KMP, Jupyter and the Android templates before syncing regions. The two-module composite pilot below covers the first step.
-3. **Check the negative case.** [upue-test](../../upue-test/build.gradle.kts) applies the full plugin despite omitting `LibPublish`. The [full plugin][full] applies its [base][base], which applies Gradle Maven Publish. KGP can therefore still create [local publication tasks][gradle]. Also, [a global `mavenCentralPublishing=true`][props] can enable Central independently of the helper. I found no such setting in the tracked build. Avoid it across these repos. Assert no Central tasks for this module today and no Maven publications after removing the plugin. Switching to the base plugin everywhere would still apply Maven Publish.
-4. **Separate local credential handling from CI.** [DepsKt][utils] expands `override:file:…` via project properties, then reconfigures signing using `findProperty`. [Vanniktech][ext] still reads `providers.gradleProperty`. CI already provides standard environment variables. Test that path with a disposable signing key and no workaround. Keep the local fallback until file-based users have moved to supplying those variables before Gradle starts. Remove debug logging of override paths and secret-derived hashes. Keep signing required for real releases.
+2. **Let [templatefun][template] apply Vanniktech.** Starting with DepsKt 0.4.76, `defaultPublishingOrNot` applies the plugin before configuring publishing whenever a module supplies `LibPublish`. [templatefun supplies the implementation][classpath]. KGround and the three templates no longer need root version declarations or module plugin requests. Upgrade the settings plugin before syncing these headers to another build. Keep explicit requests where scripts use generated DSL accessors.
+3. **Leave unpublished modules free of publishing plugins.** An explicit request for the [full plugin][full] applies its [base][base] and Gradle Maven Publish, so KGP can create [local publications][gradle] even without `LibPublish`. Avoid [global `mavenCentralPublishing=true`][props] too. It can enable Central independently of the helper.
+4. **Keep the file-based signing workaround.** [DepsKt][utils] expands `override:file:…` via project properties and reconfigures signing using `findProperty`. Version 0.4.76 removes debug output containing override paths, lengths and hashes. [Vanniktech][ext] still reads `providers.gradleProperty`. Test CI signing with a disposable key and the workaround disabled before considering its removal.
 
 ### Composite publishing pilot, 2026-12-21
 
@@ -48,10 +48,23 @@ composite bindings. Configuration-time assertions gave these results.
 | upue-test | omitted | none | No Maven Publish plugin, publishing extension or publish tasks |
 
 Before removing the explicit request, upue-test had both publications and no Central tasks.
-I restored both build scripts after the pilot because published DepsKt 0.4.75 still requires
-the plugin request for tuplek and the two modules share a synced header. Repeat these checks
-with a published successor before migrating the shared header. This pilot inspected task
-registration only. It did not execute signing, packing or uploads.
+This first pilot inspected registration only. The shared header stayed in place until the
+settings plugin upgrade because 0.4.75 required the request for tuplek.
+
+### Full migration checks
+
+The [composite run](https://github.com/mareklangiewicz/KGround/actions/runs/50710246360)
+and [runner-local Maven run](https://github.com/mareklangiewicz/KGround/actions/runs/50711168719)
+tested the migration across all four builds. Both staged 27 KGround coordinates and verified
+148 signatures. Temporary assertions found no publishing extension in upue-test,
+template-full-app or template-full-andro-app. Other template modules registered local
+publications only, including the Android app's debug variant. Templates were built without staging.
+
+The [published-plugin run at dea13a2a](https://github.com/mareklangiewicz/KGround/actions/runs/50774335246)
+passed all four standard dbuild jobs. KGround and each template reported `DepsSettingsPlugin 0.4.76`
+without composite substitution, runner-local plugin publication or pilot assertions.
+Signed staging verified 27 coordinates and 148 signatures. The isolated consumer compiled
+for JVM, JS and Linux x64. No Central upload was involved.
 
 ## What changed upstream
 
@@ -108,9 +121,9 @@ The [generator][workflow] passes the five signing and Central secrets only to th
 [ext]: https://github.com/vanniktech/gradle-maven-publish-plugin/blob/0.37.0/plugin/src/main/kotlin/com/vanniktech/maven/publish/MavenPublishBaseExtension.kt
 [callbacks]: https://github.com/vanniktech/gradle-maven-publish-plugin/blob/0.37.0/plugin/src/main/kotlin/com/vanniktech/maven/publish/ProjectExtensions.kt
 [incident]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/docs/design/publish-intent-per-module.md
-[classpath]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/templatefun/build.gradle.kts
-[template]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/templatefun/src/main/kotlin/pl/mareklangiewicz/templatefun/KotlinModuleBuildTemplate.kt
-[utils]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/deps/src/main/kotlin/utils/Utils.kt#L170-L227
+[classpath]: https://github.com/mareklangiewicz/DepsKt/blob/45a770a/templatefun/build.gradle.kts
+[template]: https://github.com/mareklangiewicz/DepsKt/blob/45a770a/templatefun/src/main/kotlin/pl/mareklangiewicz/templatefun/KotlinModuleBuildTemplate.kt
+[utils]: https://github.com/mareklangiewicz/DepsKt/blob/45a770a/deps/src/main/kotlin/utils/Utils.kt#L170-L227
 [plugs]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/deps/src/main/kotlin/deps/Plugs.kt
 [vers]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/deps/src/main/kotlin/deps/Vers.kt
 [deps]: https://github.com/mareklangiewicz/DepsKt/blob/a02b1da/deps/src/main/kotlin/deps/Deps.kt
