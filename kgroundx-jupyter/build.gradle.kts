@@ -3,7 +3,6 @@
 
 import org.jetbrains.kotlin.gradle.dsl.*
 import org.jetbrains.kotlin.gradle.plugin.*
-import com.vanniktech.maven.publish.*
 import pl.mareklangiewicz.defaults.*
 import pl.mareklangiewicz.deps.*
 import pl.mareklangiewicz.utils.*
@@ -13,7 +12,6 @@ plugins {
   plugAll(
     plugs.TemplateFunNoVer, // version comes from the root: a versioned request here fails in composite builds
     plugs.KotlinMulti,
-    plugs.VannikPublishNoVer,
     // plugs.KotlinJupyter,
   )
 }

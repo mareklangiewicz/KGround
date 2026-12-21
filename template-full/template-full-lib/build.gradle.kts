@@ -2,7 +2,6 @@
 // region [[Full MPP Lib Build Imports and Plugs]]
 
 import com.android.build.api.dsl.*
-import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import org.jetbrains.compose.*
 import org.jetbrains.kotlin.gradle.dsl.*
 import org.jetbrains.kotlin.gradle.plugin.*
@@ -17,7 +16,6 @@ plugins {
     plugs.KotlinMulti,
     plugs.KotlinMultiCompose,
     plugs.ComposeJbNoVer,
-    plugs.VannikPublish,
   )
   plug(plugs.AndroKmpNoVer) apply false // applied conditionally by defaultBuildTemplateForFullMppLib
 }
