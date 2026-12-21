@@ -26,6 +26,21 @@ class MyWorkflowsTest {
     }
   }
 
+  @Test fun onlyKGroundBuildsUseJobScopedCaches() {
+    val build = myDefaultBuildWorkflowForProject("KGround", isPublic = true).generateYaml()
+    val caches = build.split("    - id:").filter { "uses: 'actions/cache@" in it }
+    assertEquals(4, caches.size)
+    assertEquals(4, build.lines().count { "cache-disabled: 'true'" in it })
+    for (cache in caches) {
+      assertTrue(cache.substringAfter("key: ").substringBefore("\n").contains("github.job"), cache)
+      assertTrue(cache.substringAfter("restore-keys: ").lines().count { "github.job" in it } == 2, cache)
+    }
+    for ((name, project) in listOf("dbuild" to "AreaKim", "drelease" to "KGround", "ddepsub" to "KGround")) {
+      val yaml = myDefaultWorkflowForProject(name, project, isPublic = true).generateYaml()
+      assertTrue("actions/cache@" !in yaml && "cache-disabled:" !in yaml, yaml)
+    }
+  }
+
   private fun checkCommittedWorkflow(name: String) {
     val committed = File("../.github/workflows/$name.yml")
     val expected = myDefaultWorkflowForProject(name, "KGround", isPublic = true).generateYaml()

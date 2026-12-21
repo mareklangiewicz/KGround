@@ -324,14 +324,14 @@ private fun myDefaultBuildWorkflow(
       id = "build-for-${runnerType::class.simpleName}",
       runsOn = runnerType,
     ) {
-      usesDefaultBuild()
+      if (projectName == "KGround") buildWithJobCache() else usesDefaultBuild()
       if (projectName == "KGround") checkKotlinArchives()
     }
     myDBuildExtraDirsForProject(projectName).forEach { dir ->
       job(
         id = "build-$dir-for-${runnerType::class.simpleName}",
         runsOn = runnerType,
-      ) { usesDefaultBuild(projectDir = dir) }
+      ) { buildWithJobCache(dir) }
     }
   }
 }
@@ -399,6 +399,35 @@ fun JobBuilder<JobOutputs.EMPTY>.usesJdk(
 /** @param projectDir null means the repo root build; otherwise a separate build dir, via gradle -p */
 fun JobBuilder<JobOutputs.EMPTY>.usesDefaultBuild(projectDir: String? = null) {
   setupDefaultBuild()
+  runGradleW("build", projectDir)
+}
+
+// The basic provider shares one immutable key across all four builds, even if the first writer fails.
+// actions/cache saves on job success, including the root job's staged archive checks.
+private class JobGradleCache : RegularAction<Action.Outputs>("actions", "cache", "v6") {
+  override fun buildOutputObject(stepId: String) = Outputs(stepId)
+
+  override fun toYamlArguments(): LinkedHashMap<String, String> {
+    val prefix = "gradle-v1-${expr("runner.os")}-${expr("runner.arch")}-${expr("github.job")}-"
+    val inputs = expr("hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/*.versions.toml')")
+    return linkedMapOf(
+      "path" to listOf(
+        "~/.gradle/wrapper/dists",
+        "~/.gradle/caches/modules-2",
+        "~/.gradle/caches/build-cache-1",
+        "!~/.gradle/caches/**/*.lock",
+      ).joinToString("\n"),
+      "key" to "$prefix$inputs-${expr("github.sha")}",
+      "restore-keys" to "$prefix$inputs-\n$prefix",
+    )
+  }
+}
+
+private fun JobBuilder<JobOutputs.EMPTY>.buildWithJobCache(projectDir: String? = null) {
+  uses(action = Checkout())
+  usesJdk()
+  uses(action = ActionsSetupGradle(cacheProvider = ActionsSetupGradle.CacheProvider.Basic, cacheDisabled = true))
+  uses(name = "Cache Gradle dependencies and build outputs", action = JobGradleCache())
   runGradleW("build", projectDir)
 }
 
